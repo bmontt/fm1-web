@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fm1: firmware switcher for the M-VAVE FM-1</title>
+<meta name="description" content="Choose a community firmware for the M-VAVE FM-1 and install it from the browser, over USB MIDI, with a snapshot of the unit first. Open source.">
+<meta name="color-scheme" content="dark light">
+<script>
+  // Served below a path without a trailing slash (a rewrite from /fm1, where the host removes the slash):
+  // relative links must still resolve inside that path. This runs before the first relative link.
+  if (!/(\/|\.html|\/index)$/.test(location.pathname)) document.write('<base href="' + location.pathname + '/">');
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%231c1b19'/%3E%3Cpath d='M1 1h2v6H1zM4 1h3v2H4zM4 4h2v1H4z' fill='%23d8c9a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="bar">
+    <span class="brand"><b>fm1</b> <span class="dim">firmware switcher</span></span>
+    <ol class="steps" id="steps" aria-label="Progress">
+      <li data-step="connect">Connect</li>
+      <li data-step="identify">Identify</li>
+      <li data-step="choose">Choose</li>
+      <li data-step="install">Install</li>
+    </ol>
+    <button class="status" id="status" type="button" aria-live="polite">○ No FM-1</button>
+  </header>
+
+  <main class="frame">
+    <nav class="side" aria-label="Firmwares">
+      <ul class="list" id="list" role="listbox" tabindex="0" aria-label="Firmware"></ul>
+      <p class="legend dim">● on your FM-1 &nbsp; ! chip</p>
+    </nav>
+
+    <section class="detail" id="detail" aria-live="polite">
+      <div class="art" id="art" aria-hidden="true"></div>
+      <div class="text">
+        <h1 id="name"></h1>
+        <p class="meta dim" id="meta"></p>
+        <p class="desc" id="desc"></p>
+        <ul class="facts" id="facts"></ul>
+        <div class="action" id="action"></div>
+      </div>
+    </section>
+
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p class="keys" id="keys" aria-hidden="true"></p>
+    <p class="caveat">
+      <b>This page is new: it is tested on a simulated FM-1 only, not yet on a real unit.</b>
+      It works over USB MIDI, in Chrome or Edge on a computer. It needs a firmware that runs.
+      Its snapshots are experimental and stay in this browser: without one, a switch can lose the presets of the firmware that you leave.
+      For recovery and for snapshots as files, <a href="tui.html">use the Mac tool</a>.
+      <span class="dim">Not affiliated with M-VAVE. <a href="about.html">Sources and licences</a>.</span>
+    </p>
+  </footer>
+
+</div>
+<noscript><p class="noscript">This page needs JavaScript to talk to the FM-1. The <a href="tui.html">Mac tool</a> does not.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

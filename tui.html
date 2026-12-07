@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fm1: the Mac tool</title>
+<meta name="description" content="The Mac tool for the M-VAVE FM-1: a firmware picker in the Terminal that saves a snapshot of the unit before each switch.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%231c1b19'/%3E%3Cpath d='M1 1h2v6H1zM4 1h3v2H4zM4 4h2v1H4z' fill='%23d8c9a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main class="page">
+  <a class="back" href="./">← the firmware switcher</a>
+  <h1>The Mac tool</h1>
+  <p>The same picker, in the Terminal. It talks to the FM-1 in download mode, so it also works when the page cannot reach the unit.</p>
+
+  <table>
+    <tr><th></th><th>This page</th><th>The Mac tool</th></tr>
+    <tr><td>Install a firmware</td><td>yes, over USB MIDI</td><td>yes, in download mode</td></tr>
+    <tr><td>Snapshot of the whole unit before a switch</td><td>yes, in the browser (experimental)</td><td>yes, each time, as files</td></tr>
+    <tr><td>Your presets come back when you switch back</td><td>yes, through a helper on the unit</td><td>yes, in download mode</td></tr>
+    <tr><td>A firmware that refuses the helper</td><td>install only, no snapshot</td><td>yes</td></tr>
+    <tr><td>A unit that waits in download mode</td><td>no</td><td>yes</td></tr>
+    <tr><td>Install m-bootloader (download mode from a key)</td><td>no</td><td>yes</td></tr>
+    <tr><td>Needs</td><td>Chrome or Edge</td><td>a Mac, the Terminal, an admin password</td></tr>
+  </table>
+
+  <h2>Set up</h2>
+  <p>You need git and Python 3 (<code>xcode-select --install</code> gives both) and Rust (<a href="https://rustup.rs" target="_blank" rel="noopener">rustup.rs</a>), which builds the engine.</p>
+  <ol>
+    <li>Get the tool and the firmwares:
+      <pre><code>git clone https://github.com/bmontt/fm1-web
+cd fm1-web</code></pre></li>
+    <li>Build the engine. This step builds <a href="https://github.com/jvitkauskas/m-flasher" target="_blank" rel="noopener">M-Flasher</a> 0.12.1 from its source, and it can take some minutes:
+      <pre><code>mac/setup.sh</code></pre></li>
+    <li>Connect the FM-1 with a USB data cable, set it to on, and start the picker:
+      <pre><code>mac/fm1</code></pre></li>
+  </ol>
+
+  <h2>Use the picker</h2>
+  <ul>
+    <li><kbd>↑</kbd> <kbd>↓</kbd> choose a firmware. The view takes its colour.</li>
+    <li><kbd>enter</kbd> switch to it, then <kbd>enter</kbd> again to confirm. macOS asks for your password, because only an administrator can talk to a unit in download mode.</li>
+    <li><kbd>r</kbd> look for the unit again. <kbd>q</kbd> quit.</li>
+  </ul>
+  <p>A switch does three steps. It puts the unit in download mode. It saves the whole flash (1 MiB) as the snapshot of the firmware that you leave. It writes the new firmware: from its own snapshot if there is one, so your presets and projects come back, and from its package if not.</p>
+
+  <h2>Commands</h2>
+  <table class="cmd">
+    <tr><td><code>mac/fm1 list</code></td><td>the firmwares, the snapshots, and the firmware that the tool recorded</td></tr>
+    <tr><td><code>sudo mac/fm1 switch ID</code></td><td>a switch without the picker; <code>ID</code> is from the list</td></tr>
+    <tr><td><code>sudo mac/fm1 backup</code></td><td>save a snapshot now</td></tr>
+    <tr><td><code>sudo mac/fm1 restart</code></td><td>leave download mode and start the firmware</td></tr>
+    <tr><td><code>mac/fm1 add ID FILE.fwsc</code></td><td>give the tool a package that it does not carry</td></tr>
+    <tr><td><code>mac/fm1 current ID</code></td><td>tell the tool which firmware is on the unit, after a switch with the page</td></tr>
+    <tr><td><code>sudo mac/fm1 bootloader</code></td><td>install m-bootloader (see Recovery)</td></tr>
+  </table>
+  <p>The tool carries the open-source firmwares. For M-VAVE's own firmware and for Baud Girl, get the <code>.fwsc</code> file from its maker, then run <code>mac/fm1 add stock16 FM-1.fwsc</code> (or <code>stock15</code>, <code>baudgirl</code>).</p>
+  <p>Your snapshots and packages are in <code>~/Library/Application Support/fm1</code>. Keep that folder: a snapshot is the only copy of the data of a firmware that is not on the unit.</p>
+  <p>The tool names each snapshot from the firmware that it recorded at its last switch. If you switch with the page or with a different tool, run <code>mac/fm1 current ID</code> before the next switch. Use one data folder for each FM-1 (<code>FM1_HOME</code>): the tool stops when it sees a different unit.</p>
+
+  <h2>Recovery</h2>
+  <p>With M-VAVE's bootloader, only a firmware that runs can put the unit in download mode. If a firmware does not start, the unit then needs a USB_KEY dongle. <a href="https://github.com/jvitkauskas/m-bootloader" target="_blank" rel="noopener">m-bootloader</a> removes that limit: hold <kbd>REC</kbd> while you set the unit to on, and it is in download mode.</p>
+  <pre><code>sudo mac/fm1 bootloader</code></pre>
+  <p>This command writes the boot area of the unit. M-Flasher shows its plan and its warnings, and it writes only after you type <code>yes</code>. Keep the unit connected and on until the command completes: a stop in the middle of this write can leave a unit that does not start. <code>sudo mac/fm1 bootloader --stock</code> puts M-VAVE's bootloader back, from the stock V15 package. An official M-VAVE update and the installer of Baud Girl also put M-VAVE's bootloader back.</p>
+  <p>If a switch fails, the tool prints the command that puts the last snapshot back.</p>
+
+  <h2>Snapshots of the page</h2>
+  <p>The page keeps its snapshots in the storage of the browser, and "save a copy" gives each one as a <code>.bin</code> file with a <code>.json</code> file. These are whole-flash backups in the form of M-Flasher. To use one with this tool, put the <code>.bin</code> file in <code>~/Library/Application Support/fm1/snapshots/ID/</code>, where <code>ID</code> is the firmware from <code>mac/fm1 list</code>.</p>
+
+  <h2>Other systems</h2>
+  <p>This tool is for macOS. On Windows and Linux, <a href="https://jvitkauskas.github.io/m-apps/flasher/" target="_blank" rel="noopener">M-Flasher</a> itself does backups, restores and installs, with a window.</p>
+
+  <h2>Status</h2>
+  <p>The tool is new. Its switch steps ran on one FM-1, with the new flash chip, before the tool moved into this repository. You use it at your own risk. It is not from M-VAVE.</p>
+  <p class="dim"><a href="about.html">Sources and licences</a></p>
+</main>
+</body>
+</html>

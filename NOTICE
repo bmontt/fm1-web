@@ -1,0 +1,30 @@
+fm1-web: a firmware switcher for the M-VAVE FM-1 (a web page and a Mac tool)
+Copyright (C) 2026 Brody Montag
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License, version 3 only, as published by the Free Software Foundation.
+This program is distributed WITHOUT ANY WARRANTY. See LICENSE.
+
+Not affiliated with M-VAVE.
+
+Parts from other projects
+-------------------------
+js/vendor/fm1ota.js, js/vendor/fm1pkg.js
+    Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0-only.
+    From the web installer of X0X (github.com/charlesvestal/fm1-x0x), a fork of Felucca
+    (github.com/hugelton/Felucca). Copied without a change.
+
+firmware/<id>/*.fwsc
+    The release files of the firmware projects, without a change. Each file is under the licence
+    of its project (GPL-3.0 or MPL-2.0). data/catalog.json gives, for each file, the project, the
+    version, the licence, the SHA-256 and the link to the source code of that version.
+    M-VAVE's firmware and Baud Girl FM-1+VA are not in this repository.
+
+js/vendor/mflasher/ (protocol.js, formats.js, unit.js, assets/stage-fm1*.fwsc)
+    Copyright (c) 2026 Julius Vitkauskas. MIT (js/vendor/mflasher/LICENSE).
+    From the web version of M-Flasher (github.com/jvitkauskas/m-flasher, web/, v0.12.1). Copied without a change.
+
+Not included, used by the Mac tool
+----------------------------------
+M-Flasher (github.com/jvitkauskas/m-flasher), Copyright (c) 2026 Julius Vitkauskas, MIT.
+    mac/setup.sh builds it from its source.

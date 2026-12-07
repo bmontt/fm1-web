@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fm1: sources and licences</title>
+<meta name="description" content="The firmwares that the FM-1 switcher lists, their makers, their licences and their source code.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%231c1b19'/%3E%3Cpath d='M1 1h2v6H1zM4 1h3v2H4zM4 4h2v1H4z' fill='%23d8c9a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main class="page">
+  <a class="back" href="./">← the firmware switcher</a>
+  <h1>Sources and licences</h1>
+  <p>This site is a list and an installer. Each firmware is the work of its maker. The site is not from M-VAVE, and it has no connection with M-VAVE.</p>
+
+  <h2>The firmwares</h2>
+  <p>The site hosts a firmware only when its project states an open licence. Each hosted file is the release file of its project, without a change. Before an install, the page compares the SHA-256 of the file with the value in its list. The source code of each version is at the link in the table.</p>
+  <table id="firmwares">
+    <tr><th>Firmware</th><th>Version</th><th>Licence</th><th>Source</th><th>Package</th></tr>
+  </table>
+  <noscript><p>The table needs JavaScript. The same data is in <a href="data/catalog.json">data/catalog.json</a>.</p></noscript>
+  <p>M-VAVE's own firmware and Baud Girl FM-1+VA are not open source. The site does not host them: you give the page a file that you got from the maker, or you use the installer of the maker.</p>
+  <p>Are you the maker of a firmware in this list? If you want a change or a removal, open an issue in the repository of this site.</p>
+
+  <h2>This site</h2>
+  <ul>
+    <li>The site and the Mac tool: GPL-3.0-only. Source: <a href="https://github.com/bmontt/fm1-web" target="_blank" rel="noopener">github.com/bmontt/fm1-web</a>.</li>
+    <li>The update engine (<code>js/vendor/fm1ota.js</code>, <code>js/vendor/fm1pkg.js</code>): © 2026 Leo Kuroshita, Hügelton Instruments, GPL-3.0-only, from the web installer of <a href="https://github.com/charlesvestal/fm1-x0x" target="_blank" rel="noopener">X0X</a>, a <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">Felucca</a> fork. It speaks the update protocol of M-VAVE's own updater.</li>
+    <li>Snapshots in the page (<code>js/vendor/mflasher/</code>): the web library and the helper of <a href="https://github.com/jvitkauskas/m-flasher" target="_blank" rel="noopener">M-Flasher</a>, © 2026 Julius Vitkauskas, MIT, without a change. M-Flasher calls this part experimental.</li>
+    <li>The engine of the Mac tool: <a href="https://github.com/jvitkauskas/m-flasher" target="_blank" rel="noopener">M-Flasher</a> by Julius Vitkauskas, MIT. The tool builds it from source and does not include it.</li>
+  </ul>
+
+  <h2>Risk</h2>
+  <p>A firmware install changes your device. These firmwares are not from the maker of the device, and nobody gives a warranty for them or for this site. The page installs only after you confirm each line of its list. Read <a href="tui.html">the Mac tool</a> page for snapshots and recovery.</p>
+  <p class="dim">M-VAVE and FM-1 are names of their owner. All other names are those of their projects.</p>
+</main>
+<script type="module" src="js/about.js"></script>
+</body>
+</html>

@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""fm1: switch the firmware of an M-VAVE FM-1 from the Mac.
+
+  fm1                      the picker: choose a firmware on screen (also: fm1 tui)
+  fm1 list                 the library, the snapshots and the firmware that runs
+  fm1 status               what M-Flasher finds on USB
+  sudo fm1 backup          save a full snapshot of the firmware that runs
+  sudo fm1 switch ID [-y]  snapshot the current firmware, then install ID
+                           (from its own snapshot if there is one, else from the library)
+  sudo fm1 restart         leave download mode and start the firmware
+  fm1 add ID FILE.fwsc     give the tool a package that it does not carry (stock15, stock16, baudgirl)
+  fm1 current ID           tell the tool which firmware is on the unit (after a switch with a different tool)
+  sudo fm1 bootloader      install m-bootloader (one time): REC at power-on then gives
+                           download mode, also when a firmware does not start
+  sudo fm1 bootloader --stock [PACKAGE.fwsc]   put the M-VAVE bootloader back
+
+A switch keeps each firmware's own data: the snapshot is the whole 1 MiB flash,
+so presets, projects and settings come back when you switch back.
+The engine is M-Flasher (github.com/jvitkauskas/m-flasher, MIT), built from source by mac/setup.sh.
+macOS lets only root talk to the unit in download mode, hence sudo.
+
+Files: the firmware list and the open packages come from this repository (data/catalog.json,
+firmware/). Your snapshots, packages and state are in ~/Library/Application Support/fm1
+(set FM1_HOME for a different folder; set FM1_MFLASHER for a different M-Flasher).
+"""
+import json, os, pwd, shutil, subprocess, sys, time
+from pathlib import Path
+
+USER = os.environ.get("SUDO_USER") or pwd.getpwuid(os.getuid()).pw_name
+HOME = Path(pwd.getpwnam(USER).pw_dir)
+SELF = Path(__file__).resolve()
+ROOT = SELF.parent.parent                      # the repository: data/catalog.json, firmware/
+DATA = Path(os.environ["FM1_HOME"]).expanduser() if os.environ.get("FM1_HOME") else HOME / "Library/Application Support/fm1"
+SNAPS = DATA / "snapshots"
+PACKAGES = DATA / "packages"                   # packages that the repository does not carry (fm1 add)
+BACKUPS = DATA / "backups"
+STATE = DATA / "state.json"
+MF = Path(os.environ.get("FM1_MFLASHER") or DATA / "m-flasher/target/release/m-flasher")
+NEW_CHIP = "0xB36014"                          # the flash chip of units sold from late 2026 (UC25HQ80)
+
+
+def entries():
+    """The firmwares, from the catalog of the site. A hosted package is in the repository; the others
+    (M-VAVE stock, Baud Girl) are files that the user adds with `fm1 add`."""
+    out = {}
+    for i in json.loads((ROOT / "data/catalog.json").read_text())["items"]:
+        path = ROOT / i["file"] if i.get("file") else PACKAGES / f"{i['id']}.fwsc"
+        out[i["id"]] = {"id": i["id"], "name": i["name"], "tag": i["tag"], "path": path,
+                        "new_chip": i.get("new_chip"), "product": i.get("product"), "home": i.get("home")}
+    return out
+
+
+def full(e):
+    """The name with its version, without a repeat ("M-VAVE stock V15", not "M-VAVE stock V15 V15")."""
+    return e["name"] if e["tag"] in e["name"] else f"{e['name']} {e['tag']}"
+
+
+def product_of(fwsc):
+    """The identity inside a package ("FM-1_900"): one marker byte after each of the first 20 blocks."""
+    s = ""
+    for i in range(20):
+        m = fwsc[i * 0x30 + 0x2F]
+        if m != 0x7D:
+            s += chr((m - i - 1) & 0xFF)
+    return s
+
+
+def cmd_add(id_, file):
+    es = entries()
+    if id_ not in es:
+        sys.exit(f"Unknown firmware '{id_}'. Run `fm1 list`.")
+    e, data = es[id_], file.read_bytes()
+    if len(data) < 20 * 0x30 or not product_of(data).startswith("FM-1"):
+        sys.exit(f"{file.name} is not a firmware package for the FM-1.")
+    if e["product"] and product_of(data) != e["product"]:
+        sys.exit(f"{file.name} is {product_of(data)}, not {e['name']} ({e['product']}).")
+    PACKAGES.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(file, PACKAGES / f"{id_}.fwsc")
+    give_back(DATA)
+    print(f"Added: {e['name']} ({product_of(data)}). Install it with `sudo fm1 switch {id_}`.")
+
+
+def state():
+    return json.loads(STATE.read_text()) if STATE.exists() else {"current": None, "history": []}
+
+
+def save_state(s):
+    DATA.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(s, indent=1))
+    give_back(DATA)
+
+
+def give_back(path):
+    """Files made under sudo go back to the user."""
+    if os.geteuid() == 0:
+        pw = pwd.getpwnam(USER)
+        for p in [path, *([q for q in path.rglob("*")] if path.is_dir() else [])]:
+            os.chown(p, pw.pw_uid, pw.pw_gid)
+
+
+def as_user(args):
+    """find and download-mode use USB MIDI: run them as the user, not root."""
+    cmd = [str(MF), *args]
+    if os.geteuid() == 0:
+        cmd = ["sudo", "-u", USER, *cmd]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def run(args):
+    """Run M-Flasher, show its output live, and return (exit code, output)."""
+    p = subprocess.Popen([str(MF), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines, in_progress = [], False
+    for line in p.stdout:
+        text = line.strip()
+        if text.endswith("%") and text[:-1].strip().isdigit():
+            # M-Flasher's progress: one line that is written again, not one line for each percent
+            sys.stdout.write(f"\r  | {text:>4}")
+            sys.stdout.flush()
+            in_progress = True
+            continue
+        if in_progress:
+            sys.stdout.write("\n")
+            in_progress = False
+        if text:
+            sys.stdout.write("  | " + line)
+        lines.append(line)
+    if in_progress:
+        sys.stdout.write("\n")
+    return p.wait(), "".join(lines)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        sys.exit("Run this command with sudo: macOS lets only root talk to the unit in download mode.")
+
+
+def latest_snapshot(id_):
+    d = SNAPS / id_
+    bins = sorted(d.glob("*.bin")) if d.is_dir() else []
+    return bins[-1] if bins else None
+
+
+def download_mode():
+    r = as_user(["download-mode"])
+    print("  | " + (r.stdout + r.stderr).strip().replace("\n", "\n  | "))
+    if r.returncode != 0:
+        sys.exit("The FM-1 did not go to download mode. For Felucca, SLOOP and their forks: hold OCT- and "
+                 "OCT+ for 5 s, then run the command again. Nothing was written.")
+    time.sleep(2)
+
+
+def snapshot(id_):
+    d = SNAPS / (id_ or "_unknown")
+    d.mkdir(parents=True, exist_ok=True)
+    code, out = run(["backup", str(d)])
+    give_back(DATA)
+    if code != 0 or "Backup saved:" not in out:
+        sys.exit("The snapshot failed. Nothing was written. Run `sudo fm1 restart` to start the firmware.")
+    saved = Path(out.split("Backup saved:")[1].strip().splitlines()[0])
+    # M-Flasher writes a .json file beside the backup: the id of this unit and the type of its flash chip
+    try:
+        facts = json.loads(saved.with_suffix(".json").read_text())
+    except (OSError, ValueError):
+        facts = {}
+    unit = facts.get("unit id")
+    flash = facts.get("flash") or next((l.split()[-1] for l in out.splitlines() if l.strip().startswith("flash ")), None)
+    s = state()
+    if unit and s.get("unit") and unit != s["unit"]:
+        # a different unit: its snapshot must not become "the data of this firmware" for the first unit
+        aside = SNAPS / f"_unit-{unit}"
+        aside.mkdir(parents=True, exist_ok=True)
+        for f in saved.parent.glob(saved.stem + ".*"):
+            f.rename(aside / f.name)
+        give_back(DATA)
+        sys.exit(f"This is a different FM-1 (unit id {unit}; the snapshots here are from {s['unit']}). "
+                 f"Nothing was written; the snapshot of this unit is in {aside}. "
+                 "Run `sudo fm1 restart`, and use a different FM1_HOME folder for each unit.")
+    if not unit:
+        print("   M-Flasher gave no unit id, so the tool cannot check that this is the same FM-1 as before.")
+    if (unit and not s.get("unit")) or (flash and not s.get("flash")):
+        s["unit"] = s.get("unit") or unit
+        s["flash"] = s.get("flash") or flash
+        save_state(s)
+    return saved
+
+
+def cmd_bootloader(stock):
+    """Write the boot area (16 KiB): m-bootloader from M-Flasher, or the stock one from an official package."""
+    need_root()
+    s = state()
+    if stock and not stock.exists():
+        sys.exit(f"Missing package: {stock}")
+    print("Bootloader: " + (f"put back the M-VAVE bootloader from {stock.name}." if stock else
+                            "install m-bootloader (the build inside M-Flasher)."))
+    print("Keep the FM-1 connected and on until the last step. A stop in the middle of this write can leave\n"
+          "a unit that does not start; only a USB_KEY dongle (a Raspberry Pi Pico) then reaches download mode.")
+    print("1. Download mode")
+    download_mode()
+    print(f"2. Snapshot of the whole flash ({s['current'] or 'unknown'})")
+    print(f"   saved: {snapshot(s['current'])}")
+    s = state()
+    print('3. M-Flasher shows the change and its warnings. Type "yes" there to write; other text stops it.')
+    backups = BACKUPS
+    backups.mkdir(parents=True, exist_ok=True)
+    code = subprocess.run([str(MF), "bootloader", "--backup-dir", str(backups),
+                           *(["--stock", str(stock)] if stock else [])]).returncode
+    give_back(DATA)
+    if code != 0:
+        sys.exit(f"\nM-Flasher stopped (exit {code}). Do NOT disconnect the FM-1 or set it to off.\n"
+                 "Run the same command again. If it fails again, run `sudo fm1 bootloader --stock`.")
+    print("4. Read the result")
+    _, out = run(["info"])
+    boot = next((l.split(None, 1)[1].strip() for l in out.splitlines() if l.strip().startswith("bootloader ")), None)
+    if boot:
+        s["bootloader"] = boot
+        save_state(s)
+    print("5. Start the firmware")
+    run(["restart"])
+    print(f"\nBootloader on the FM-1 now: {boot or 'not read'}.")
+    if boot and "stock" not in boot.lower():
+        print("Check it: set the FM-1 to off, hold PLAY and set it to on. The recovery menu must show.\n"
+              "Hold REC at power-on for download mode. `sudo fm1 switch ID` then works without a firmware.")
+
+
+def cmd_list():
+    s, es = state(), entries()
+    print(f"Firmware that runs (as this tool recorded it): {s['current'] or 'unknown'}")
+    print(f"Bootloader (as this tool recorded it): {s.get('bootloader') or 'not recorded (stock, unless you changed it)'}")
+    print(f"Flash chip (from the first snapshot): {s.get('flash') or 'not read yet'}")
+    print(f"Unit id (from the first snapshot): {s.get('unit') or 'not read yet'}\n")
+    print(f"{'ID':15s} {'NAME':20s} {'VERSION':18s} {'NEW CHIP':9s} SNAPSHOT")
+    for e in es.values():
+        snap = latest_snapshot(e["id"])
+        mark = "*" if e["id"] == s["current"] else " "
+        chip = {True: "yes", False: "UNKNOWN", None: "untested"}[e["new_chip"]]
+        have = snap.name if snap else "-" if e["path"].exists() else f"(no package: fm1 add {e['id']} FILE.fwsc)"
+        print(f"{mark}{e['id']:14s} {e['name']:20s} {e['tag']:18s} {chip:9s} {have}")
+    print(f"\nNEW CHIP = the project states support for the new flash chip ({NEW_CHIP}, units sold from late 2026). "
+          "UNKNOWN images can lose their settings at power-off on that chip; `switch` refuses them without --force, "
+          "unless the first snapshot showed the old chip. "
+          "untested = an older base from before the new chip; allowed, but check that a saved preset stays after power-off.")
+
+
+def cmd_switch(target, yes, force):
+    need_root()
+    es, s = entries(), state()
+    if target not in es:
+        sys.exit(f"Unknown firmware '{target}'. Run `fm1 list`.")
+    e = es[target]
+    flash = s.get("flash")
+    if e["new_chip"] is False and not force and (flash or NEW_CHIP).lower() == NEW_CHIP.lower():
+        sys.exit(f"{e['name']} does not state support for the new flash chip ({NEW_CHIP}), and "
+                 + ("this unit has it. " if flash else "the chip of this unit is not read yet (`sudo fm1 backup` reads it). ")
+                 + "Use --force only if you accept that it can lose its settings at power-off.")
+    if target == s["current"]:
+        sys.exit(f"{e['name']} is the firmware that runs (as recorded). Nothing to do.")
+    snap = latest_snapshot(target)
+    if not snap and not e["path"].exists():
+        sys.exit(f"The tool does not have the package of {e['name']}. Get the .fwsc file from {e['home'] or 'its maker'}, "
+                 f"then run: fm1 add {target} FILE.fwsc")
+    source = f"its snapshot {snap.name} (its data comes back)" if snap else f"the library image {e['path'].name} (first install)"
+    print(f"Switch: {s['current'] or 'unknown'} -> {target} ({full(e)}), from {source}.")
+    if not yes and input('Type "yes" to continue: ').strip() != "yes":
+        sys.exit("Stopped. Nothing was written.")
+    print("1. Download mode")
+    download_mode()
+    print(f"2. Snapshot of the current firmware ({s['current'] or 'unknown'})")
+    saved = snapshot(s["current"])
+    s = state()
+    print(f"   saved: {saved}")
+    print(f"3. Write {target}")
+    args = (["restore", str(snap), "--keep-bootloader"] if snap else ["firmware", str(e["path"])]) + ["--yes", "--restart"]
+    code, out = run(args)
+    if code != 0:
+        print(f"\nThe write failed (exit {code}). The snapshot of the earlier firmware is {saved}.\n"
+              f"To put it back: sudo {MF} restore {saved} --keep-bootloader --yes --restart")
+        sys.exit(1)
+    s["history"].append({"from": s["current"], "to": target, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                         "source": "snapshot" if snap else "library", "snapshot_of_previous": str(saved)})
+    s["current"] = target
+    save_state(s)
+    print(f"\nDone: the FM-1 now has {full(e)}. It stays after you disconnect the unit.")
+
+
+def main():
+    a = sys.argv[1:]
+    if a and a[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return
+    if not MF.exists():
+        sys.exit(f"M-Flasher is not built: {MF}\nRun mac/setup.sh first (it builds M-Flasher from source).")
+    if a[:1] == ["add"] and len(a) == 3:
+        cmd_add(a[1], Path(a[2]).expanduser())
+    elif a[:1] == ["current"] and len(a) == 2:
+        if a[1] not in entries():
+            sys.exit(f"Unknown firmware '{a[1]}'. Run `fm1 list`.")
+        s = state()
+        s["current"] = a[1]
+        save_state(s)
+        print(f"Recorded: {entries()[a[1]]['name']} is on the FM-1. The next snapshot gets that name.")
+    elif not a or a[0] == "tui":
+        sys.path.insert(0, str(SELF.parent))
+        sys.dont_write_bytecode = True
+        import fm1tui
+        fm1tui.main(sys.modules[__name__])
+    elif a[0] == "list":
+        cmd_list()
+    elif a[0] == "status":
+        r = as_user(["find"])
+        print((r.stdout + r.stderr).strip() or "No unit found.")
+        print(f"Recorded firmware: {state()['current'] or 'unknown'}")
+    elif a[0] == "backup":
+        need_root()
+        download_mode()
+        print(f"Saved: {snapshot(state()['current'])}")
+        run(["restart"])
+    elif a[0] == "restart":
+        need_root()
+        run(["restart"])
+    elif a[0] == "bootloader":
+        rest = [x for x in a[1:] if x != "--stock"]
+        cmd_bootloader((Path(rest[0]).expanduser() if rest else PACKAGES / "stock15.fwsc") if "--stock" in a else None)
+    elif a[0] == "switch" and len(a) >= 2:
+        cmd_switch(a[1], "-y" in a or "--yes" in a, "--force" in a)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

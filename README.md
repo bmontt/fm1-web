@@ -102,11 +102,12 @@ The tests take about 80 seconds: the update engine waits some seconds in each in
 
 - **Real units so far: one FM-1 (new flash chip), 2026-12-07.** Identify passed on Melodee and on
   Clipper. One switch passed: the helper started on Clipper, the page read and checked the 1 MiB flash,
-  named the snapshot from its fingerprint, and installed Felucca 1.8.4. "Put a snapshot back" (the
-  helper write) ran on the simulated unit only. The footer of the page says so.
-- The page: every step passes on the simulated FM-1, in the tests and in a browser, with the real
-  packages and M-Flasher's own checks. It is not yet tested on a real unit, and the simulated helper
-  follows a reading of M-Flasher's code, not a real helper.
+  named the snapshot from its fingerprint, and installed Felucca 1.8.4. Then "put a snapshot back"
+  (the helper write) returned the unit to Clipper. The footer of the page says that one unit ran it.
+- The page: every step also passes on the simulated FM-1, in the tests and in a browser, with the
+  real packages and M-Flasher's own checks. The simulated helper follows a reading of M-Flasher's code.
+  Not tested on a real unit: a refused helper, a lost cable, and a start from the M-VAVE stock firmware
+  or from Baud Girl.
 - The Mac tool: its switch steps ran on one FM-1 (new flash chip) before the tool moved into this
   repository. The copy here is tested with a simulated M-Flasher.
 - Known gap: after a helper write that stopped, the page continues only from its error sheet ("Try the

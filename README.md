@@ -52,6 +52,7 @@ mac/fm1          # the picker;  mac/fm1 --help  for the commands
 | `js/device.js` | connect, identify, fetch and check a package, install, resume |
 | `js/palette.js` | the colours of one firmware, with contrast checks (the same rules as the Mac picker) |
 | `js/snap.js`, `js/store.js` | snapshots: start the helper, read and check the flash, put a snapshot back; storage in IndexedDB |
+| `js/ports.js` | finds a unit whose MIDI port has the name of its firmware (Hortator, Clipper, Matryoshka); the engines ask only names such as "FM-1" and "Felucca" |
 | `js/sim.js` | the simulated FM-1 for the demo and the tests (update protocol, flash, helper) |
 | `js/vendor/` | the update engine (GPL-3.0) and the M-Flasher web library with its helper (MIT); see `NOTICE` |
 | `data/catalog.json`, `data/symbols.json` | the firmware list and the symbols; written by `tools/export_catalog.py` |
@@ -99,7 +100,9 @@ The tests take about 80 seconds: the update engine waits some seconds in each in
 
 ## Status
 
-- **Not yet tested on a real FM-1.** The footer of the page says so.
+- **Not yet tested on a real FM-1, except the identify step.** The footer of the page says so. On
+  2026-12-07 the live page identified one real unit that ran Melodee (identity `FM-1_92000`). No
+  install and no snapshot ran on a real unit.
 - The page: every step passes on the simulated FM-1, in the tests and in a browser, with the real
   packages and M-Flasher's own checks. It is not yet tested on a real unit, and the simulated helper
   follows a reading of M-Flasher's code, not a real helper.

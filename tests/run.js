@@ -4,6 +4,8 @@
 
 import { openAccess, identify, match, sameProduct, readPackage, install, resume, sha256hex } from "../js/device.js";
 import { palette, contrast } from "../js/palette.js";
+import { portView, realName, catalogTokens } from "../js/ports.js";
+import { Link, Unit, findPorts } from "../js/vendor/mflasher/protocol.js";
 import { startHelper, readSnapshot, leave, restorePlan, writePlan, snapshotFiles, helperTried, chipOf, packagePrint } from "../js/snap.js";
 import { putSnapshot, getSnapshot, listSnapshots } from "../js/store.js";
 import { SimAccess } from "../js/sim.js";
@@ -134,6 +136,38 @@ await test("install: no unit gives notfound, and nothing is asked of other MIDI 
   try { await install(a, readPackage(await read(item("sloop").file)), null); } catch (e) { code = e.code; }
   eq(code, "notfound");
   eq(await identify(a), null);
+});
+
+await test("ports: a unit with the name of its firmware is found; other MIDI gear is not asked", async () => {
+  const tokens = catalogTokens(catalog);
+  ok(tokens.includes("hortator") && tokens.includes("clipper") && tokens.includes("x0x"), "the catalog gives the names");
+  const a = await openAccess({ sim: { product: "FM-1_900", full: true } });
+  a.input.name = a.output.name = "Hortator";
+  eq(await identify(a), null, "the engine alone does not ask a port with this name");
+  const view = portView(a, { tokens });
+  const id = await identify(view);
+  eq(id && id.text, "FM-1_900");
+  eq(id.port, "Hortator", "the sheet shows the name that the browser gave");
+  const pair = findPorts(view)[0];
+  ok(pair, "the snapshot library finds the same port");
+  const link = new Link(pair.input, pair.output);
+  eq(await new Unit(link).identity(800), "FM-1_900", "and its messages reach the real port");
+  link.close();
+  eq(a.input.onmidimessage, null, "close releases the real port");
+
+  // a name that is no firmware name: not asked, listed for the user, asked after the user selects it
+  a.input.name = a.output.name = "Some Other Keyboard";
+  eq(await identify(portView(a, { tokens })), null);
+  eq(portView(a, { tokens }).others(), ["Some Other Keyboard"]);
+  const chosen = portView(a, { tokens, allowed: ["Some Other Keyboard"] });
+  eq((await identify(chosen)).text, "FM-1_900");
+  eq(chosen.others(), []);
+
+  // names that both engines know stay as they are
+  a.input.name = a.output.name = "Melodee FM-1";
+  ok([...portView(a, { tokens }).inputs.values()][0] === a.input, "the port itself, with no new name");
+  eq(realName("FM-1 (Hortator 8ch)"), "Hortator 8ch");
+  eq(realName("Felucca"), "Felucca");
 });
 
 // ---- snapshots (the helper of M-Flasher on the simulated unit) ----

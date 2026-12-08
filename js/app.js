@@ -7,6 +7,7 @@
 // later switch back can put that snapshot on the unit again, with the presets and projects in it.
 
 import { openAccess, identify, match, sameProduct, readPackage, fetchPackage, install, resume, webMidiSupported } from "./device.js";
+import { catalogTokens } from "./ports.js";
 import { palette, css } from "./palette.js";
 import { startHelper, readSnapshot, leave, restorePlan, writePlan, snapshotFiles, helperTried, packagePrint } from "./snap.js";
 import { putSnapshot, getSnapshot, listSnapshots, useMemory } from "./store.js";
@@ -243,11 +244,17 @@ function closeSheet() {
 
 const title = (t) => h("h2", { id: "sheet-title" }, t);
 
-function onboarding(message = null) {
+const picked = [];       // MIDI ports that the user selected by name, because the page did not know the name
+
+function onboarding(message = null, others = []) {
   const midi = webMidiSupported();
   sheet("connect",
     title("Connect your FM-1"),
     message ? h("p.warn", { role: "alert" }, message) : null,
+    // a firmware can give the unit a name that the page does not know: the user says which port it is
+    others.length ? h("div", {},
+      h("p", {}, "The page asks only MIDI ports with the name of an FM-1 firmware. ", others.length === 1 ? "One more port is on this computer." : "More ports are on this computer.", " If one is your FM-1, select it:"),
+      h("div.row", {}, others.slice(0, 6).map((name) => h("button.btn.quiet", { type: "button", onclick: () => { picked.push(name); connect(null); } }, `Ask "${name}"`)))) : null,
     midi ? h("ol.todo", {},
       h("li", {}, "Connect the FM-1 to this computer with a USB data cable, without a hub."),
       h("li", {}, "Set the FM-1 to on."),
@@ -267,7 +274,7 @@ async function connect(sim) {
   sheet("connect", title(sim ? "Start the demo" : "Connect your FM-1"), h("p", { role: "status" }, sim ? "Start the simulated FM-1…" : "Look for the FM-1…"));
   S.probe = true;
   try {
-    S.access = await openAccess({ sim });
+    S.access = await openAccess({ sim, tokens: catalogTokens(S.catalog), allowed: picked });
     S.demo = !!sim;
     if (sim) {                        // the simulated unit: snapshots in memory, and the firmware of a real package in its flash
       useMemory();
@@ -283,7 +290,11 @@ async function connect(sim) {
     return onboarding(e.code === "denied" ? "The browser did not give access to MIDI devices. Allow MIDI for this page in the site settings, then press Connect again." : e.message);
   }
   S.probe = false;
-  if (!S.id) { S.access = null; return onboarding("No FM-1 answered. Check the cable and the power, close other apps that use the unit, then press Connect again."); }
+  if (!S.id) {
+    const others = S.access.others?.() ?? [];
+    S.access = null;
+    return onboarding("No FM-1 answered. Check the cable and the power, close other apps that use the unit, then press Connect again.", others);
+  }
   found();
 }
 

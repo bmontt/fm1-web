@@ -8,17 +8,19 @@
 import { Updater } from "./vendor/fm1ota.js";
 import { productOf, logicalImage } from "./vendor/fm1pkg.js";
 import { SimAccess } from "./sim.js";
+import { portView, realName } from "./ports.js";
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
 export const webMidiSupported = () => typeof navigator !== "undefined" && typeof navigator.requestMIDIAccess === "function";
 
-// real access asks the browser for MIDI with SysEx; the user sees the browser's own permission prompt
-export async function openAccess({ sim = null } = {}) {
+// real access asks the browser for MIDI with SysEx; the user sees the browser's own permission prompt.
+// tokens: names that a firmware can give the unit;  allowed: port names that the user selected (js/ports.js)
+export async function openAccess({ sim = null, tokens = [], allowed = [] } = {}) {
   if (sim) return new SimAccess(sim);
   if (!webMidiSupported()) throw fail("nomidi", "This browser has no Web MIDI.");
   try {
-    return await navigator.requestMIDIAccess({ sysex: true });
+    return portView(await navigator.requestMIDIAccess({ sysex: true }), { tokens, allowed });
   } catch (e) {
     throw fail("denied", "The browser did not give access to MIDI devices.");
   }
@@ -29,7 +31,7 @@ export async function identify(access) {
   const dev = await new Updater(access).find();
   if (!dev) return null;
   dev.link.close();
-  return { ...dev.id, port: dev.name, loader: /^ota-/i.test(dev.id.model) };
+  return { ...dev.id, port: realName(dev.name), loader: /^ota-/i.test(dev.id.model) };
 }
 
 // The catalog entries that an identity can be. A firmware answers either its whole identity or the

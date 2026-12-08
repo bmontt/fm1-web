@@ -100,9 +100,10 @@ The tests take about 80 seconds: the update engine waits some seconds in each in
 
 ## Status
 
-- **Not yet tested on a real FM-1, except the identify step.** The footer of the page says so. On
-  2026-12-07 the live page identified one real unit that ran Melodee (identity `FM-1_92000`). No
-  install and no snapshot ran on a real unit.
+- **Real units so far: one FM-1 (new flash chip), 2026-12-07.** Identify passed on Melodee and on
+  Clipper. One switch passed: the helper started on Clipper, the page read and checked the 1 MiB flash,
+  named the snapshot from its fingerprint, and installed Felucca 1.8.4. "Put a snapshot back" (the
+  helper write) ran on the simulated unit only. The footer of the page says so.
 - The page: every step passes on the simulated FM-1, in the tests and in a browser, with the real
   packages and M-Flasher's own checks. It is not yet tested on a real unit, and the simulated helper
   follows a reading of M-Flasher's code, not a real helper.

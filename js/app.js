@@ -293,7 +293,8 @@ async function connect(sim) {
   if (!S.id) {
     const others = S.access.others?.() ?? [];
     S.access = null;
-    return onboarding("No FM-1 answered. Check the cable and the power, close other apps that use the unit, then press Connect again.", others);
+    return onboarding("No FM-1 answered. Check the cable and the power, close other apps that use the unit, then press Connect again. "
+      + "If an install stopped and the unit shows no MIDI port, it can wait in download mode: the Mac tool or M-Flasher writes a firmware there.", others);
   }
   found();
 }
@@ -627,6 +628,8 @@ async function start() {
   renderList(); theme(); renderDetail(); renderStatus();
   document.addEventListener("keydown", keys);
   matchMedia("(prefers-color-scheme: light)").addEventListener("change", theme);
+  // A swipe, a back key or a closed tab must not stop a write without a question: the browser asks first.
+  addEventListener("beforeunload", (ev) => { if (S.busy) { ev.preventDefault(); ev.returnValue = ""; } });
   $("status").addEventListener("click", () => { if (!S.busy && !S.probe) (S.access ? again() : onboarding()); });
   $("sheet").addEventListener("click", (ev) => { if (ev.target === $("sheet")) closeSheet(); });
   if (params.has("demo")) {

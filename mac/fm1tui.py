@@ -14,7 +14,7 @@ import functools, math, os, select, signal, subprocess, sys, termios, textwrap, 
 GROUPS = [
     ("M-VAVE and Baud Girl", ["baudgirl", "stock16", "stock15"]),
     ("Grooveboxes", ["sloop", "skiff", "loom8", "mc1"]),
-    ("Drums and acid", ["x0x", "hortator"]),
+    ("Drums and acid", ["x0x", "hortator", "drum"]),
     ("Synths", ["felucca", "clipper", "gammawave", "melodee", "obervave", "fmini1", "matryoshka"]),
     ("Plays itself", ["amb1", "dub1", "mutable-dreams"]),
     ("Dark", ["grimm", "ghoulbox"]),
@@ -32,6 +32,7 @@ META = {
     "mc1": ("#D9A441", "groovebox", "Three melodic parts and a sixteen-lane drum part. Eight kits, with CLUB 909 and HOUSE, 128 presets and a song mode."),
     "x0x": ("#E9724C", "drums", "A 909, an 808 and two 303s with an acid line generator and a breakbeat slicer. The box for house and techno."),
     "hortator": ("#D64545", "drums", "Eight-track drum machine with 808, 909 and Plaits drum models, Grids patterns, resonators and a pumping compressor."),
+    "drum": ("#C9A227", "drums", "Eight sample lanes with a sample adjuster, ratchets, Euclidean fills and punch-in effects: stutter, half speed, reverse, tape stop. Slice a loop, resample the output."),
     "felucca": ("#4FA3A5", "synth", "The multi-engine synth that most other firmwares grew from: FM, virtual analog, phase distortion, chiptune, sampler, granular and drums."),
     "clipper": ("#3FB8AF", "synth", "A synthesizer, not a groovebox: 23 engines and 407 sounds, DX7 banks, and wavetables that load your own Serum-style WAV files."),
     "gammawave": ("#B565A7", "synth", "Dual-core wavetable synth with a spectrogram filter, a four-track tape deck and a song generator."),
@@ -118,6 +119,9 @@ def P(*shapes): return [("+", s) for s in shapes]
 def M(*shapes): return [("-", s) for s in shapes]
 
 SYMBOLS = {
+    "drum": lambda: P(box(.12, .12, .30, .30), box(.41, .12, .59, .30), box(.70, .12, .88, .30),
+                      box(.12, .41, .30, .59), box(.70, .41, .88, .59),
+                      box(.12, .70, .30, .88), box(.41, .70, .59, .88), box(.70, .70, .88, .88)),
     # two waves: a saw (virtual analog) over a square (8-bit)
     "baudgirl": lambda: P(*path([(.12, .42), (.40, .14), (.40, .42), (.68, .14), (.68, .42), (.88, .22)]),
                           *path([(.12, .86), (.12, .62), (.31, .62), (.31, .86), (.5, .86), (.5, .62), (.69, .62), (.69, .86), (.88, .86)])),

@@ -175,6 +175,26 @@
    "file": "firmware/hortator/hortator-1.0.1.fwsc"
   },
   {
+   "id": "drum",
+   "group": "Drums and acid",
+   "accent": "#C9A227",
+   "kind": "drums",
+   "desc": "Eight sample lanes with a sample adjuster, ratchets, Euclidean fills and punch-in effects: stutter, half speed, reverse, tape stop. Slice a loop, resample the output.",
+   "name": "FM-1 Drum",
+   "tag": "v0.1.0",
+   "license": "GPL-3.0-only",
+   "repo": "bmontt/fm1-drum",
+   "source": "https://github.com/bmontt/fm1-drum/tree/v0.1.0",
+   "home": "https://github.com/bmontt/fm1-drum",
+   "product": "FM-1_640",
+   "size": 609682,
+   "sha256": "51d93b1dce787b5cddcb2b3a7e91fae6292d784c6be2d4e3376b68121fe293d3",
+   "new_chip": true,
+   "prerelease": true,
+   "how": "hosted",
+   "file": "firmware/drum/fm1-drum-0.1.0.fwsc"
+  },
+  {
    "id": "felucca",
    "group": "Synths",
    "accent": "#4FA3A5",
